@@ -1,0 +1,7 @@
+# Add pharmacy site URLs here, one per line
+# Example:
+# https://example-pharmacy.com
+
+# Test site with known consent banner
+https://cookiepedia.co.uk
+

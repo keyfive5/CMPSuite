@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CMPSuite - Consent Management Pipeline</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1.5rem 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .card h2 {
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            color: #667eea;
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 0.5rem;
+        }
+        
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 0.6rem 1.2rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.3s;
+            margin: 0.25rem;
+        }
+        
+        .btn:hover {
+            background: #5568d3;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-danger {
+            background: #e74c3c;
+        }
+        
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+        
+        .btn-success {
+            background: #27ae60;
+        }
+        
+        .btn-success:hover {
+            background: #229954;
+        }
+        
+        .btn-secondary {
+            background: #95a5a6;
+        }
+        
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: #555;
+        }
+        
+        .form-group input {
+            width: 100%;
+            padding: 0.6rem;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .list {
+            list-style: none;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .list-item {
+            padding: 0.8rem;
+            margin-bottom: 0.5rem;
+            background: #f8f9fa;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .list-item:hover {
+            background: #e9ecef;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.6rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-left: 0.5rem;
+        }
+        
+        .badge-success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .badge-danger {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .badge-warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 0.5rem;
+        }
+        
+        .status-indicator.running {
+            background: #27ae60;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-indicator.idle {
+            background: #95a5a6;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .log-container {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 1rem;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 1rem;
+        }
+        
+        .log-entry {
+            margin-bottom: 0.3rem;
+            padding: 0.2rem 0;
+        }
+        
+        .log-entry .time {
+            color: #858585;
+            margin-right: 0.5rem;
+        }
+        
+        .tabs {
+            display: flex;
+            border-bottom: 2px solid #e0e0e0;
+            margin-bottom: 1rem;
+        }
+        
+        .tab {
+            padding: 0.8rem 1.5rem;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s;
+        }
+        
+        .tab.active {
+            color: #667eea;
+            border-bottom: 2px solid #667eea;
+            margin-bottom: -2px;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #999;
+        }
+        
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🛡️ CMPSuite - Consent Management Pipeline</h1>
+    </div>
+    
+    <div class="container">
+        <!-- Pipeline Control -->
+        <div class="card">
+            <h2>Pipeline Control</h2>
+            <div id="pipeline-status">
+                <p>
+                    <span class="status-indicator idle" id="status-indicator"></span>
+                    <span id="status-text">Idle</span>
+                </p>
+            </div>
+            <div style="margin-top: 1rem;">
+                <button class="btn" onclick="runPipeline('scrape')">Run Scraper</button>
+                <button class="btn" onclick="runPipeline('detect')">Run Detector</button>
+                <button class="btn" onclick="runPipeline('cluster')">Run Clusterer</button>
+                <button class="btn btn-success" onclick="runPipeline('all')">Run All Stages</button>
+            </div>
+        </div>
+        
+        <!-- Site Management -->
+        <div class="card">
+            <h2>Site Management</h2>
+            <div class="form-group">
+                <input type="text" id="new-site-url" placeholder="https://example-pharmacy.com" />
+                <button class="btn" onclick="addSite()" style="margin-top: 0.5rem; width: 100%;">Add Site</button>
+            </div>
+            <ul class="list" id="sites-list"></ul>
+        </div>
+        
+        <!-- Results Viewer -->
+        <div class="card" style="grid-column: 1 / -1;">
+            <div class="tabs">
+                <button class="tab active" data-tab="scraped">Scraped Sites</button>
+                <button class="tab" data-tab="rules">Individual Rules</button>
+                <button class="tab" data-tab="families">Rule Families</button>
+                <button class="tab" data-tab="logs">Live Logs</button>
+            </div>
+            
+            <div id="scraped-tab" class="tab-content active">
+                <ul class="list" id="scraped-list"></ul>
+            </div>
+            
+            <div id="rules-tab" class="tab-content">
+                <ul class="list" id="rules-list"></ul>
+            </div>
+            
+            <div id="families-tab" class="tab-content">
+                <ul class="list" id="families-list"></ul>
+            </div>
+            
+            <div id="logs-tab" class="tab-content">
+                <div class="log-container" id="log-container"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // WebSocket connection
+        const socket = io();
+        
+        socket.on('connect', () => {
+            console.log('Connected to server');
+            loadData();
+        });
+        
+        socket.on('log', (data) => {
+            addLogEntry(data.message, data.time);
+        });
+        
+        socket.on('pipeline_complete', (data) => {
+            updateStatus('Idle', false);
+            loadData();
+            alert(`Pipeline stage "${data.stage}" completed ${data.success ? 'successfully' : 'with errors'}`);
+        });
+        
+        socket.on('pipeline_error', (data) => {
+            updateStatus('Idle', false);
+            alert(`Error in ${data.stage}: ${data.error}`);
+        });
+        
+        function updateStatus(text, running) {
+            document.getElementById('status-text').textContent = text;
+            const indicator = document.getElementById('status-indicator');
+            indicator.className = 'status-indicator ' + (running ? 'running' : 'idle');
+        }
+        
+        function addLogEntry(message, time) {
+            const container = document.getElementById('log-container');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="time">${new Date(time).toLocaleTimeString()}</span>${message}`;
+            container.appendChild(entry);
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        function runPipeline(stage) {
+            fetch('/api/pipeline/run', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({stage: stage})
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    updateStatus(`Running ${stage}...`, true);
+                }
+            });
+        }
+        
+        function loadData() {
+            // Load sites
+            fetch('/api/sites')
+                .then(r => r.json())
+                .then(data => {
+                    const list = document.getElementById('sites-list');
+                    list.innerHTML = '';
+                    if (data.sites.length === 0) {
+                        list.innerHTML = '<div class="empty-state">No sites added yet</div>';
+                    } else {
+                        data.sites.forEach((site, index) => {
+                            const item = document.createElement('li');
+                            item.className = 'list-item';
+                            item.innerHTML = `
+                                <span>${site}</span>
+                                <button class="btn btn-danger" onclick="deleteSite(${index})" style="padding: 0.3rem 0.8rem; font-size: 0.8rem;">Delete</button>
+                            `;
+                            list.appendChild(item);
+                        });
+                    }
+                });
+            
+            // Load scraped sites
+            fetch('/api/scraped')
+                .then(r => r.json())
+                .then(data => {
+                    const list = document.getElementById('scraped-list');
+                    list.innerHTML = '';
+                    if (data.sites.length === 0) {
+                        list.innerHTML = '<div class="empty-state">No sites scraped yet</div>';
+                    } else {
+                        data.sites.forEach(site => {
+                            const item = document.createElement('li');
+                            item.className = 'list-item';
+                            const date = site.timestamp.replace(/_/g, ' ').replace(/(\d{8}) (\d{6})/, '$1 at $2');
+                            item.innerHTML = `
+                                <div>
+                                    <strong>${site.name.split('_').slice(0, -2).join(' ')}</strong>
+                                    <br><small style="color: #999;">${date}</small>
+                                </div>
+                                <a href="/view/${site.name}" target="_blank" class="btn" style="text-decoration: none; display: inline-block;">View</a>
+                            `;
+                            list.appendChild(item);
+                        });
+                    }
+                });
+            
+            // Load rules
+            fetch('/api/rules')
+                .then(r => r.json())
+                .then(data => {
+                    const list = document.getElementById('rules-list');
+                    list.innerHTML = '';
+                    if (data.rules.length === 0) {
+                        list.innerHTML = '<div class="empty-state">No rules generated yet</div>';
+                    } else {
+                        data.rules.forEach(rule => {
+                            const item = document.createElement('li');
+                            item.className = 'list-item';
+                            item.innerHTML = `
+                                <div>
+                                    <strong>${rule.name}</strong>
+                                    <br><small style="color: #999;">${rule.data.detectors?.length || 0} detector(s), ${rule.data.methods?.length || 0} method(s)</small>
+                                </div>
+                                <button class="btn" onclick="viewRule('${rule.name}')">View</button>
+                            `;
+                            list.appendChild(item);
+                        });
+                    }
+                });
+            
+            // Load families
+            fetch('/api/families')
+                .then(r => r.json())
+                .then(data => {
+                    const list = document.getElementById('families-list');
+                    list.innerHTML = '';
+                    if (data.families.length === 0) {
+                        list.innerHTML = '<div class="empty-state">No rule families created yet</div>';
+                    } else {
+                        data.families.forEach(family => {
+                            const item = document.createElement('li');
+                            item.className = 'list-item';
+                            const validation = family.validation;
+                            let badge = '';
+                            if (validation === true) {
+                                badge = '<span class="badge badge-success">Validated</span>';
+                            } else if (validation === false) {
+                                badge = '<span class="badge badge-danger">Failed</span>';
+                            } else if (validation === null) {
+                                badge = '<span class="badge badge-warning">Not Tested</span>';
+                            }
+                            item.innerHTML = `
+                                <div>
+                                    <strong>${family.name}</strong> ${badge}
+                                    <br><small style="color: #999;">${family.data.detectors?.length || 0} detector(s), ${family.data.methods?.length || 0} method(s)</small>
+                                </div>
+                                <div>
+                                    <button class="btn" onclick="viewFamily('${family.name}')">View</button>
+                                    <button class="btn btn-secondary" onclick="editFamily('${family.name}')">Edit</button>
+                                </div>
+                            `;
+                            list.appendChild(item);
+                        });
+                    }
+                });
+        }
+        
+        function addSite() {
+            const input = document.getElementById('new-site-url');
+            const url = input.value.trim();
+            if (!url) {
+                alert('Please enter a URL');
+                return;
+            }
+            
+            fetch('/api/sites', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({url: url})
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    input.value = '';
+                    loadData();
+                }
+            });
+        }
+        
+        function deleteSite(index) {
+            if (!confirm('Delete this site?')) return;
+            
+            fetch(`/api/sites/${index}`, {method: 'DELETE'})
+                .then(r => r.json())
+                .then(data => loadData());
+        }
+        
+        function switchTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+                if (tab.dataset.tab === tabName) {
+                    tab.classList.add('active');
+                }
+            });
+            
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(tabName + '-tab').classList.add('active');
+        }
+        
+        // Setup tab switching
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    switchTab(this.dataset.tab);
+                });
+            });
+        });
+        
+        function viewRule(name) {
+            fetch(`/api/rule/${name}`)
+                .then(r => r.json())
+                .then(data => {
+                    showModal('Rule: ' + name, JSON.stringify(data, null, 2));
+                });
+        }
+        
+        function viewFamily(name) {
+            fetch(`/api/family/${name}`)
+                .then(r => r.json())
+                .then(data => {
+                    showModal('Family: ' + name, JSON.stringify(data, null, 2));
+                });
+        }
+        
+        function editFamily(name) {
+            fetch(`/api/family/${name}`)
+                .then(r => r.json())
+                .then(data => {
+                    const current = JSON.stringify(data, null, 2);
+                    showEditModal(name, current);
+                });
+        }
+        
+        function showModal(title, content) {
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(0,0,0,0.5); z-index: 10000;
+                display: flex; align-items: center; justify-content: center;
+            `;
+            modal.innerHTML = `
+                <div style="background: white; padding: 2rem; border-radius: 8px; max-width: 80%; max-height: 80%; overflow: auto; position: relative;">
+                    <h2 style="margin-bottom: 1rem;">${title}</h2>
+                    <pre style="background: #f5f5f5; padding: 1rem; border-radius: 4px; overflow: auto; max-height: 60vh; font-size: 0.85rem;">${content}</pre>
+                    <button onclick="this.closest('div[style*=\"position: fixed\"]').remove()" class="btn" style="margin-top: 1rem;">Close</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.remove();
+            });
+        }
+        
+        function showEditModal(name, current) {
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(0,0,0,0.5); z-index: 10000;
+                display: flex; align-items: center; justify-content: center;
+            `;
+            modal.innerHTML = `
+                <div style="background: white; padding: 2rem; border-radius: 8px; max-width: 90%; max-height: 90%; overflow: auto; position: relative;">
+                    <h2 style="margin-bottom: 1rem;">Edit Family: ${name}</h2>
+                    <textarea id="edit-content" style="width: 100%; height: 400px; font-family: monospace; padding: 1rem; border: 1px solid #ddd; border-radius: 4px;">${current}</textarea>
+                    <div style="margin-top: 1rem;">
+                        <button onclick="saveFamily('${name}')" class="btn btn-success">Save</button>
+                        <button onclick="this.closest('div[style*=\"position: fixed\"]').remove()" class="btn btn-secondary">Cancel</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        function saveFamily(name) {
+            const textarea = document.getElementById('edit-content');
+            const edited = textarea.value;
+            try {
+                const parsed = JSON.parse(edited);
+                fetch(`/api/family/${name}`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(parsed)
+                })
+                .then(r => r.json())
+                .then(result => {
+                    if (result.status === 'updated') {
+                        alert('Rule updated successfully');
+                        document.querySelector('div[style*="position: fixed"]').remove();
+                        loadData();
+                    } else {
+                        alert('Error updating rule: ' + (result.error || 'Unknown error'));
+                    }
+                });
+            } catch (e) {
+                alert('Invalid JSON: ' + e.message);
+            }
+        }
+        
+        // Load data on page load
+        loadData();
+        
+        // Auto-refresh every 5 seconds
+        setInterval(loadData, 5000);
+    </script>
+</body>
+</html>
+
